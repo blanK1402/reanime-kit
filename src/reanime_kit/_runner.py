@@ -326,7 +326,10 @@ async def resolve(
     session: Any, api: Any, job: dict, parts: Path, prefer: str | None = None
 ) -> Resolved:
     """Finds the stream of the episode and reads its playlists. The server `prefer` (the one the
-    saved segments came from) is tried first; a server that fails is skipped for the next one."""
+    saved segments came from) is tried first; a server that fails is skipped for the next one.
+    Servers differ in what they offer (on 2026-12-17 HD-1 had 1080p only, HD-2 also 480p): a
+    stream whose video is taller than the quality asked for is kept aside while the next servers
+    are tried, and used only when none has that quality or lower."""
     from reanimdl.flixcloud import resolve_stream
     from reanimdl.hls import load_playlist, select_audio, select_video
 
@@ -337,11 +340,16 @@ async def resolve(
     if not candidates:
         raise Failed(f"Episode {number} has no playable stream")
 
+    asked = quality_height(job["quality"])
+    taller: Resolved | None = None
     errors: list[str] = []
     for server in candidates:
         try:
             stream = await resolve_stream(session, server.url)
-            video = select_video(stream, quality_height(job["quality"]))
+            video = select_video(stream, asked)
+            too_tall = bool(video.height and video.height > asked)
+            if too_tall and taller is not None:
+                continue
             audios = select_audio(
                 stream,
                 preferred="dub" if audio == "eng" else "sub",
@@ -377,7 +385,15 @@ async def resolve(
         if not tracks[0].count:
             errors.append(f"{server.name}: the playlist has no segments")
             continue
-        return Resolved(stream, tracks, server_key(server), note)
+        resolved = Resolved(stream, tracks, server_key(server), note)
+        if too_tall:
+            taller = resolved
+            continue
+        return resolved
+
+    if taller is not None:
+        taller.note = taller.note or f"No server had {asked}p or lower: {taller.tracks[0].label}"
+        return taller
 
     if audio == "eng" and errors and all(error.endswith("no English audio") for error in errors):
         raise Failed(f"Episode {number} has no English audio")
