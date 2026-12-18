@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "reanime-kit"
-version = "0.2.1"
-description = "A typed wrapper of reanimdl for reanime.to: search, episode lists and episode downloads"
+version = "0.3.0"
+description = "A typed wrapper of reanimdl for reanime.to: search, titles, top, home lists, schedule, episode lists and episode downloads"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = ["reanimdl==0.1.1"]

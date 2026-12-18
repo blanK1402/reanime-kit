@@ -18,8 +18,29 @@ for episode in client.episodes("sousou-no-frieren-season-2-5pwd4d"):
 ```
 
 The calls are synchronous (each runs its own event loop), so they can be used from a thread.
-Failures raise `ReanimeError`, which has a `code` (such as `unreachable` or `failed`) and `params`;
-the program decides what to tell its user.
+Failures raise `ReanimeError`, which has a `code` (such as `unreachable`, `not_found` or `failed`)
+and `params`; the program decides what to tell its user.
+
+## What reanime shows: a title's page, the top, the home page and the schedule
+
+```python
+detail = client.anime("frieren-beyond-journey-s-end-yw2a3j")    # AnimeDetail
+print(detail.description, detail.studios, detail.tags, detail.trailer)
+for relation in detail.relations:
+    print(relation.relation, relation.title)
+
+for anime in client.top("week"):                 # "today", "week" or "month": the 10 first
+    print(anime.rank, anime.title, anime.score)
+
+page = client.latest_aired(limit=24)             # also new_on_site() and upcoming()
+for anime in page.items:
+    print(anime.title, anime.episode, anime.aired_at)
+more = client.latest_aired(cursor=page.next_cursor) if page.next_cursor else None
+
+schedule = client.schedule(week=0, timezone="America/Havana")   # -1 the last week, 1 the next
+for day in schedule.days:
+    print(day.date, [(episode.title, episode.episode, episode.airs_at) for episode in day.episodes])
+```
 
 ## Downloading an episode
 
